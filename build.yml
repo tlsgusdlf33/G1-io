@@ -33,16 +33,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
       - name: Install platform 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - name: Restore signing key from private repo
         run: |
           base64 -d signing/upload-keystore.jks.b64 > signing/upload-keystore.jks
           cp signing/keystore.properties keystore.properties
       - name: Build release APK and AAB
         run: gradle :app:assembleRelease :app:bundleRelease --no-daemon --max-workers=2
+      - name: Verify AdMob app ID in APK manifest
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump xmltree \
+            app/build/outputs/apk/release/app-release.apk --file AndroidManifest.xml > /tmp/manifest.txt
+          grep -q 'ca-app-pub-2585881738799653~4820874269' /tmp/manifest.txt
       - name: Publish latest release to private repo and delete old releases
         env:
           GH_TOKEN: ${{ secrets.G1_TOKEN }}
