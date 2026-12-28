@@ -1,7 +1,7 @@
 # 살림엔진 - 가계부 점검 (com.hs33.household) 빌드 전용 파일
 # 주간 점검 날짜: 2026-12-29
 # 소스는 비공개 저장소 G1 에 있으며, 이 공개 저장소에는 빌드 파일 하나만 둔다.
-# 필요한 Secrets: G1_TOKEN, KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS
+# 필요한 Secrets: G1_TOKEN (하나만). 업로드 키는 비공개 저장소 signing/ 에서 가져온다.
 name: build
 on:
   workflow_dispatch:
@@ -37,15 +37,10 @@ jobs:
         uses: android-actions/setup-android@v3
       - name: Install platform 36
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Restore signing key from Secrets
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      - name: Restore signing key from private repo
         run: |
-          mkdir -p signing
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > signing/upload-keystore.jks
-          printf 'storeFile=signing/upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" > keystore.properties
+          base64 -d signing/upload-keystore.jks.b64 > signing/upload-keystore.jks
+          cp signing/keystore.properties keystore.properties
       - name: Build release APK and AAB
         run: gradle :app:assembleRelease :app:bundleRelease --no-daemon --max-workers=2
       - name: Publish latest release to private repo and delete old releases
