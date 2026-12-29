@@ -23,7 +23,12 @@ jobs:
         run: |
           find . -name '*.png.b64' | while read -r f; do
             base64 -d "$f" > "${f%.b64}"
+          rm -f "$f"
           done
+      - name: Verify no .b64 remains in res folders
+        run: |
+            remaining=$(find . -path '*/res/*' -name '*.b64')
+            test -z "$remaining" || { echo "$remaining"; exit 1; }
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
